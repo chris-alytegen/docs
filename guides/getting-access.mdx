@@ -3,12 +3,13 @@ title: "Getting access"
 description: "How a merchant gets a console login, an API token, and which environment to point at."
 ---
 
-Alyte is currently **invite-onboarded**: there is no self-serve signup yet.
+Alyte is currently **invite-onboarded** (self-serve organization creation is disabled while onboarding and billing checks are completed). You can request a **sandbox** invite via `hello@alytegen.com` or the [sandbox request form](https://www.alytegen.com/contact.html?intent=sandbox), and review plans on our [pricing page](https://www.alytegen.com/pricing.html).
+
 Here's the path from zero to a working API token.
 
 ## 1 · Get a console login
 
-Contact Alyte (your point of contact, or hello@alyte — whoever sent you here)
+Contact Alyte (your point of contact, `hello@alytegen.com`, or the [sandbox request form](https://www.alytegen.com/contact.html?intent=sandbox))
 with the email addresses of the people who need console access. You'll receive
 a **WorkOS invitation email**; accepting it creates your login and attaches you
 to your organisation (your *tenant* — the isolation boundary all your data
@@ -28,7 +29,7 @@ Two console roles, chosen on the invitation:
 | **Sandbox** | `https://app.alytegen.com` (also `https://alyte-sandbox-f365cfb3ma-ey.a.run.app`) | Integration builds and tests. Stripe **test** keys, no real money. Self-serve API keys. Both hostnames serve the same deployment; signed agent requests must sign the hostname they call. |
 | Production | *(not yet public)* | Live keys are gated: your tenant must be approved for go-live by Alyte before the console will mint one. |
 
-Use sandbox for integration testing. Pages explicitly marked **planned** or
+Use sandbox for integration testing — sandbox invitations grant test-mode access (no real funds), while **Production** API keys require separate commercial and PSP go-live approval from Alyte. Pages explicitly marked **planned** or
 **not enabled** describe work that is not available there yet.
 
 ## 3 · Mint an API token
