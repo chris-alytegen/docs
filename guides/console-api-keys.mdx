@@ -11,7 +11,8 @@ revoke keys; the token is shown once. Keep it on your server in a secret manager
 | Console choice | Scopes | Use it for |
 |---|---|---|
 | Read only | `merchant:read` | Catalog, payments, attempts and insights |
-| Read + write | `merchant:read`, `merchant:write` | Shop, inventory, PSP and webhook management; ordinary buyer-session minting |
+| Read + write | `merchant:read`, `merchant:write` | Catalog, inventory and webhook management; embed origins; ordinary buyer-session minting |
+| Full | `merchant:read`, `merchant:write`, `merchant:admin` | All of the above, plus creating or deleting shops, linking a payment provider, and changing discovery, shop image, shop type or purchase-time bank authentication |
 | Attest verified customers only | `mandates:attest` only | Minting a customer session with `merchantAttested: true` under an Alyte-approved contract |
 
 The attest-only choice appears only while Alyte staff have enabled
