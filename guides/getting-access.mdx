@@ -37,8 +37,8 @@ Use sandbox for integration testing — sandbox invitations grant test-mode acce
 Console → **API keys** → mint with the scopes you need:
 
 - `merchant:read` — catalog and payments reads
-- `merchant:write` — catalog writes, webhooks, buyer-session minting, the shop's public settings (embed origins, discovery, image)
-- `merchant:admin` — creating or deleting shops and linking a payment provider (the money path). The console's **full** preset mints read + write + admin; `read + write` is right for a partner that runs your catalog, webhooks and buyer sessions but should not touch your shops or PSP
+- `merchant:write` — catalog writes, webhooks, buyer-session minting and the shop's embed origins
+- `merchant:admin` — creating or deleting shops, linking a payment provider (the money path), and the shop settings that change what buyers and agents see or how they pay: discovery opt-in, shop image, shop type and purchase-time bank authentication. The console's **full** preset mints read + write + admin; `read + write` is right for a partner that runs your catalog, webhooks and buyer sessions but should not touch your shops, their public settings or PSP
 - `mandates:attest` — the separate **attest verified customers only** choice,
   shown only when Alyte has enabled contracted attestation for your organization
 

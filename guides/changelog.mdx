@@ -6,6 +6,17 @@ description: "Changes to the Alyte API and buyer pages that integrators should k
 Entries below describe sandbox (`https://app.alytegen.com`) unless explicitly
 marked planned or not enabled.
 
+## December 2026
+
+### Shop settings that buyers see need the full scope
+
+`PATCH /v1/integration/merchants/{merchantId}` now needs `merchant:admin` to change
+`discoverable`, `imageUrl`, `shopType`, `purchaseAuthentication` or `approvalWindowSeconds`.
+A read + write key gets `403` for those fields. `embedOrigin` alone still needs only
+`merchant:write`. If your backend toggles discovery or bank authentication with a read + write
+key, mint a key with the console's **full** choice. See
+[Choose a scope](/guides/console-api-keys#choose-a-scope).
+
 ## November 2026
 
 ### Baskets that may shrink, seat requests and seat offers
