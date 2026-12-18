@@ -22,9 +22,17 @@ const s = await alyte.buyerSessions.mint({
 
 Optional fields open the page as a checkout for one ticket type: `tierId`,
 `quantity` (1–10, requires `tierId`), `returnUrl` (HTTPS, or HTTP on `localhost`
-and `127.0.0.1`; under a registered embed origin when configured) and
+and `127.0.0.1`; under a registered embed origin when configured),
 `lang` (a language tag such as `de` or `pt-BR`; the page also honours the
-buyer's own choice and browser language).
+buyer's own choice and browser language), and `customer: { ref }` (your own
+customer ID, 1–200 non-blank characters).
+
+When you pass `customer: { ref }` from your server, Alyte stores only a keyed
+hash scoped to that shop and uses it to enforce
+[per-customer ticket limits](/guides/purchase-limits) across buyer accounts.
+The response includes `customerRefRecorded: true` when recorded (`false` only
+if the deployment cannot derive identity keys, in which case the session stays
+valid). Never take `customer.ref` from an agent.
 
 Unknown fields and `quantity` without `tierId` return `400 validation_error`
 with the field names in `error.details.fields`. `returnUrl` is a back link,
