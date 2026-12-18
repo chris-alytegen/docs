@@ -36,6 +36,8 @@ curl -X PUT "https://app.alytegen.com/v1/integration/events/$EVENT_ID/purchase-l
 | `maxPerCustomer` | Required, 1 to 1,000. The most tickets one customer can have for the event, held or bought. |
 | `maxHeldPerCustomer` | Optional, at most `maxPerCustomer`. The most **unpaid** tickets one customer can hold at once, so nobody can tie up stock in holds they never pay for. Leave it out for no separate cap. |
 | `countWaitingWatches` | Optional, `true` or `false`. Whether [queued purchases](#queued-purchases) count toward the limit while they wait. Leave it out to leave it unset, which counts; `GET` then returns `null`. |
+| `policy` | Optional object choosing what each identifier does (for example `{ customer_id: "off" }`). Replaces the stored policy; omit identifiers to keep their defaults. Cannot be combined with `policyPatch`. |
+| `policyPatch` | Optional object changing only the identifiers it names while leaving every other stored identifier untouched. Prefer this over sending the full read-back `policy`. Cannot be combined with `policy`. |
 
 `PUT` replaces the whole limit: sending `{ "maxPerCustomer": 4 }` alone removes an earlier
 `maxHeldPerCustomer`. Values must be whole numbers and `countWaitingWatches` must be `true` or
@@ -49,12 +51,12 @@ saved.
 
 Alyte records every change with the values before and after. `@alytegen/sdk` **0.8.0** adds
 `setEventPurchaseLimit`, `getEventPurchaseLimit` and `clearEventPurchaseLimit` on `AlyteMerchant`;
-earlier versions call the REST routes.
+**0.10.0** adds typed `PurchaseLimitPolicy` and `policy` / `policyPatch` support alongside
+`buyerSessions.mint({ customer: { ref } })`.
 
 ## Who counts as one customer
 
-Alyte recognises a customer by two things. Two purchases that share either one count as the same
-customer.
+Alyte recognises a customer by three identifiers (and two purchases that share any active one count as the same customer):
 
 - **The Alyte buyer account**: the buyer an agent belongs to. Two agents the same buyer created
   count as one customer. An agent buying for someone other than the buyer it belongs to cannot use
@@ -65,8 +67,12 @@ customer.
   - **Stripe**: the card's fingerprint, with no setup on your side.
   - **Adyen**: the card alias, which Adyen returns only if your account is set to send it. See
     [Adyen: send the card alias](#adyen-send-the-card-alias).
+- **Your own customer ID (`customer_id`)**: when you pass `customer: { ref }` to
+  [buyer-session mint](/guides/buyer-sessions), Alyte keeps only a shop-scoped keyed hash of it.
+  Two buyer accounts minted for the same `customer.ref` share one allowance. Every limit counts
+  `customer_id` by default unless you turn it off with `policyPatch: { customer_id: "off" }`.
 
-Some cards have no identity on record, and then only the account counts: cards saved before
+Some cards have no identity on record, and then only the remaining active identifiers count: cards saved before
 5 November 2026, cards Adyen returned no alias for, and delegated payment tokens. Saving the card
 again fixes the first two.
 
@@ -74,8 +80,8 @@ On an event with a limit, a purchase Alyte cannot tie to a buyer is refused. An 
 organisation's agent with no individual buyer behind it. The limit never lets an unidentified
 purchase through.
 
-Recognising the same person by email, your own customer ID or address is planned. Until then,
-someone with two buyer accounts and a different card on each counts as two customers.
+Recognising the same person by verified email or billing address is planned. Until then,
+someone with two buyer accounts, different customer IDs, and a different card on each counts as two customers.
 
 ### Adyen: send the card alias
 
