@@ -56,6 +56,12 @@
             ]
           },
           {
+            "group": "For partner platforms",
+            "pages": [
+              "guides/partner-platforms"
+            ]
+          },
+          {
             "group": "For agent developers",
             "pages": [
               "guides/agent-buy",

@@ -100,6 +100,37 @@ limit, buy fewer, re-add the card).
 fulfilled. Branch on `type` — fulfil only `payment.settled`.
 </Note>
 
+## `partner.volume_band` — partner annual volume-band notices
+
+Enrolled partners receive an advisory `partner.volume_band` event on their own
+webhook endpoints when calendar-year (UTC) gross sales across linked
+sub-merchants cross 80% (`warning`) or 100% (`reached`) of the partner package's
+annual band:
+
+```json
+{
+  "id": "whd_band_1",
+  "type": "partner.volume_band",
+  "eventId": "partner_volume_band_2026_partner-launch_warning_tnt_partner",
+  "createdAt": "2026-10-12T08:30:01.000Z",
+  "data": {
+    "year": 2026,
+    "planId": "partner-launch",
+    "planName": "Partner Launch",
+    "threshold": "warning",
+    "usedMinor": 205000000,
+    "limitMinor": 250000000,
+    "currency": "EUR",
+    "crossedAt": "2026-10-12T08:30:00.000Z"
+  }
+}
+```
+
+`@alytegen/sdk` **0.10.0** dispatches this event to `onPartnerVolumeBand` in
+`createWebhookHandler` and `handleWebhook`. This notice is advisory only — it
+never blocks checkout and must never trigger fulfilment. See
+[Partner platforms](/guides/partner-platforms).
+
 ## Verify the signature
 
 The signature is an HMAC-SHA256 over the **raw request body**, prefixed with the timestamp — the same shape as Stripe's, so an existing verifier ports directly:

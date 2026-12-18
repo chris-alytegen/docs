@@ -1,0 +1,158 @@
+---
+title: "Partner platforms"
+description: "Onboard linked sub-merchant accounts, operate allowlisted routes with a partner API key, and receive annual volume-band notices."
+---
+
+Enrolled platform and reseller partners can onboard sub-merchant accounts through `/v1/partner/merchants` and manage allowlisted catalog, inventory, purchase-limit, and webhook routes on linked sub-merchants using a single key-bound partner API token.
+
+Each sub-merchant remains its own isolated Alyte tenant with its own shops and payment provider credentials. Alyte never holds or routes funds, and a partner never receives or handles a sub-merchant's PSP secrets.
+
+<Note>
+Partner merchant onboarding (`/v1/partner/merchants*`) and delegated partner access (`X-Alyte-Partner-Tenant`) require partner enrolment and deployment enablement (`PARTNER_ONBOARDING_ENABLED` and `PARTNER_ACCESS_ENABLED`). On deployments where these gates are off, the endpoints return `403`. Once enabled on `app.alytegen.com`, the [API Reference](/api-reference) automatically publishes the `partner` tag from `/openapi.public.json`.
+</Note>
+
+## Prerequisites
+
+- Your organization is enrolled as a **platform** or **reseller** partner.
+- You hold a **key-bound** partner API token created in the console:
+  - `merchant:admin` to onboard sub-merchants (`POST /v1/partner/merchants`)
+  - `merchant:read` to list or inspect linked sub-merchants (`GET /v1/partner/merchants*`) and perform delegated reads
+  - `merchant:write` to perform delegated integration or catalog writes
+- SDK helpers require `@alytegen/sdk` **0.10.0** or later (`AlyteMerchant.partner.merchants.*`, `AlyteMerchant.asPartner()`, and `onPartnerVolumeBand`).
+
+## Onboard a sub-merchant
+
+Call `POST /v1/partner/merchants` with a stable `externalRef` that uniquely identifies the sub-merchant in your system. The call is idempotent on `(partnerTenantId, externalRef)`:
+
+- First completion returns **`201 Created`** with `idempotentReplay: false`.
+- Replaying the same `externalRef` with identical fields returns **`200 OK`** with `idempotentReplay: true` and the original `tenant` and `link`.
+- Reusing `externalRef` with different fields returns **`409 partner_merchant_ref_conflict`**.
+
+New sub-merchants start with `liveEnabled: false` and `embedEnabled: false`.
+
+```ts
+import { AlyteMerchant } from '@alytegen/sdk';
+
+const partner = new AlyteMerchant({
+  baseUrl: process.env.ALYTE_BASE_URL!,
+  token: process.env.ALYTE_PARTNER_TOKEN!, // key-bound token with merchant:admin
+});
+
+const created = await partner.partner.merchants.create({
+  externalRef: 'venue-berlin-42',
+  displayName: 'Festival Tickets Berlin',
+  ownerEmail: 'owner@festival-berlin.example', // optional; invited when WorkOS is enabled
+  note: 'Onboarded via platform API',
+});
+
+console.log(created.tenant.id, created.tenant.accountCode, created.link.accessRole);
+```
+
+Equivalent REST call:
+
+```bash
+curl -X POST https://<alyte-host>/v1/partner/merchants \
+  -H "Authorization: Bearer $ALYTE_PARTNER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "externalRef": "venue-berlin-42",
+    "displayName": "Festival Tickets Berlin",
+    "ownerEmail": "owner@festival-berlin.example",
+    "note": "Onboarded via platform API"
+  }'
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `externalRef` | Yes | Stable unique reference (1–128 characters). Drives idempotency. |
+| `displayName` | Yes | Sub-merchant organization display name (1–120 characters). |
+| `ownerEmail` | No | First owner email to invite when WorkOS onboarding is active. |
+| `billingMode` | No | `partner_pays` or `merchant_pays`. Defaults to your partner enrolment's default. |
+| `note` | No | Optional internal note (max 500 characters). |
+
+## List and inspect linked sub-merchants
+
+Use `GET /v1/partner/merchants` (optional `status=active|ended` and `limit=1..100`) and `GET /v1/partner/merchants/{merchantTenantId}` with a `merchant:read` key-bound token:
+
+```ts
+const { merchants } = await partner.partner.merchants.list({ status: 'active', limit: 50 });
+const { merchant } = await partner.partner.merchants.get(created.tenant.id);
+```
+
+## Operate a linked sub-merchant (`X-Alyte-Partner-Tenant`)
+
+To act on a linked sub-merchant without minting per-merchant API tokens, send `X-Alyte-Partner-Tenant: <merchantTenantId>` with your own key-bound partner API token—or call `partner.asPartner(merchantTenantId)` in `@alytegen/sdk`:
+
+```ts
+const sub = partner.asPartner(created.tenant.id);
+
+const { catalog } = await sub.catalog();
+const shop = catalog[0];
+
+if (shop) {
+  const { event } = await sub.createEvent({
+    merchantId: shop.id,
+    title: 'Summer Open Air — Berlin',
+    startsAt: '2027-07-10T18:00:00Z',
+  });
+  await sub.createTier({
+    eventId: event.id,
+    title: 'General admission',
+    priceMinor: 4900,
+    currency: shop.currency,
+    kind: 'general',
+    availableCount: 500,
+  });
+  await sub.setEventPurchaseLimit(event.id, {
+    maxPerCustomer: 4,
+    policyPatch: { customer_id: 'direct' },
+  });
+}
+```
+
+### Roles and allowlisted routes
+
+Each active partner link grants one access role (`none`, `integrator`, or `operator`). A `partner_pays` link defaults to `operator`; a `merchant_pays` link defaults to `none`. The sub-merchant's own owner can change or revoke partner access at any time, which immediately stops delegated requests and disables partner-created webhook endpoints on that account.
+
+| Route class | Required token scope | Required link role | Allowlisted `/v1/integration/*` routes |
+|---|---|---|---|
+| Read | `merchant:read` | `integrator` or `operator` | `GET /catalog`, `GET /webhooks`, `GET /events/{id}/purchase-limit`, `GET /merchants/{id}/locations`, `GET /pools`, `GET /merchants/{id}/inventory`, `GET /merchants/{id}/slots/{id}` |
+| Integration | `merchant:write` | `integrator` or `operator` | `POST /webhooks`, `DELETE /webhooks/{id}`, `POST /webhooks/{id}/rotate-secret`, `POST /webhooks/{id}/test` (scoped to endpoints owned by the same partner link) |
+| Catalog | `merchant:write` | `operator` | `POST /events`, `DELETE /events/{id}`, `POST /tiers`, `PATCH /tiers/{id}`, `DELETE /tiers/{id}`, `POST /tiers/{id}/stock`, `PUT /events/{id}/purchase-limit`, `DELETE /events/{id}/purchase-limit`, `POST /merchants/{id}/locations`, `PATCH /merchants/{id}/locations/{id}`, `PUT /merchants/{id}/slots/{id}/location`, `POST /pools`, `PATCH /pools/{id}` |
+
+<Warning>
+Delegation cannot be chained (`asPartner()` cannot call `asPartner()` or `partner.merchants.*`). Creating shops, linking or editing PSP credentials, minting buyer sessions, and all money or auth routes are **never** delegated—each sub-merchant owns its own shops and PSP credentials.
+</Warning>
+
+## Annual volume-band notices (`partner.volume_band`)
+
+Alyte tracks calendar-year (UTC) gross sales across your linked sub-merchants against your partner package's annual volume band. Crossing 80% (`warning`) or 100% (`reached`) sends an advisory `partner.volume_band` webhook to your partner account's active webhook endpoints. These notices never block checkout.
+
+```ts
+import { createWebhookHandler } from '@alytegen/sdk';
+
+export const onWebhook = createWebhookHandler(
+  { secret: process.env.ALYTE_WEBHOOK_SECRET! },
+  {
+    onPartnerVolumeBand: async (band, event) => {
+      console.log(
+        `[${event.eventId}] ${band.planName} (${band.year}) ${band.threshold}: `
+          + `${band.usedMinor}/${band.limitMinor} ${band.currency}`,
+      );
+    },
+  },
+);
+```
+
+See [Webhooks](/guides/webhooks#partnervolume_band--partner-annual-volume-band-notices) for the exact payload schema.
+
+## Common partner errors
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `partner_onboarding_disabled` | `403` | Partner merchant onboarding is not enabled on this deployment. |
+| `partner_not_enrolled` | `403` | Calling organization does not have an active partner enrolment (or merchant creation is not permitted). |
+| `partner_access_denied` | `403` | Delegated route is not allowlisted, partner link is inactive or lacks the required role, token is not key-bound, or `X-Alyte-Partner-Tenant` chaining was attempted. |
+| `partner_merchant_ref_conflict` | `409` | `externalRef` was already used with different onboarding parameters. |
+| `partner_merchant_onboarding_in_progress` | `409` | Another onboarding request for the same `externalRef` is currently in flight; retry shortly with identical inputs. |
+| `not_found` | `404` | The requested `merchantTenantId` is not linked to your partner organization. |
