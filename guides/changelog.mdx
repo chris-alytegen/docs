@@ -6,6 +6,23 @@ description: "Changes to the Alyte API and buyer pages that integrators should k
 Entries below describe sandbox (`https://app.alytegen.com`) unless explicitly
 marked planned or not enabled.
 
+## December 2026
+
+### Partner API v2 and SDK 0.11.0: API-first partner platforms and compile-time delegation
+
+Enrolled partner platforms can now run an API-first organiser dashboard end to end on one key-bound partner API token while every organiser retains their own isolated tenant and PSP credentials:
+
+- **Expanded `X-Alyte-Partner-Tenant` delegation:** Added delegated reads for `GET /v1/integration/payments`, `GET /v1/integration/payments/{id}`, `GET /v1/integration/allocations/{id}`, `GET /v1/integration/merchants/{id}/psps` (refs and public fields only — never secrets), and `GET /v1/integration/merchants/{id}/insights`; delegated `PATCH /v1/integration/merchants/{id}` (`embedOrigin` via `merchant:write`, owner-managed settings via `operator` + `merchant:admin`); and `operator`-gated `POST /v1/integration/merchants` (requires `merchant:admin`, never bills extra shops onto a merchant) and ordinary `POST /v1/integration/buyer-sessions` (`mandates:attest` is never delegated). Linking PSP credentials and deleting shops remain strictly `403 partner_access_denied`.
+- **Sub-merchant pagination, `externalRef` lookup, and updates:** `GET /v1/partner/merchants` adds opaque keyset `cursor` / `nextCursor` pagination and exact `externalRef` lookup (and rejects unknown query parameters with `400`). `PATCH /v1/partner/merchants/{merchantTenantId}` lets a partner rename `displayName` and send/resend `ownerEmail` invitations (on `partner_pays` `operator` links) or update/clear `note` (on any active link), with dual-account audit entries.
+- **Partner volume-band self-visibility:** Added public `GET /v1/partner/volume-band` (`partner.volumeBand()` in SDK **0.11.0**) so partners can inspect their annual volume-band progress anytime alongside `partner.volume_band` webhooks.
+- **Multi-tenant webhooks and separate partner quotas:** Every webhook delivery now carries `alyte-tenant: <tenantId>` and top-level `tenantId` inside the signed JSON envelope, and partner-owned webhook endpoints get a separate 3-endpoint quota per linked sub-merchant independent of the merchant's own quota.
+- **OpenAPI parity:** `/openapi.public.json` now declares optional `X-Alyte-Partner-Tenant` on every allowlisted integration route, documents typed error responses (`400`/`401`/`403`/`404`/`409`/`429`) on all `/v1/partner/*` routes, and aligns `POST /v1/integration/merchants/{id}/psps` to `merchant:admin`.
+- **`@alytegen/sdk` 0.11.0:** `partner.asPartner(tenantId)` now returns a narrowed `PartnerDelegatedClient` that rejects forbidden calls (`linkPsp`, `seatingProvider`, `accessRules`, `memberships`, `buyerWatches`, `asPartner`, `partner.*`, `merchantAttested`) at compile time; adds `externalRef` on `createShop`, `createEvent`, and `createTier`; adds `adjustStock`, `getAllocation`, `webhooks.rotateSecret`, `webhooks.test`, `partner.merchants.update`, `partner.merchants.list({ cursor, externalRef })`, `partner.volumeBand`, honest optional `secret?` on `webhooks.create` replays, and dynamic per-tenant secret lookup on `createWebhookHandler`. See [Partner platforms](/guides/partner-platforms) and [Webhooks](/guides/webhooks).
+
+### Partner onboarding, volume-band notices, and SDK 0.10.0
+
+`@alytegen/sdk` **0.10.0** shipped initial partner platform onboarding (`POST /v1/partner/merchants`, `GET /v1/partner/merchants*`, `AlyteMerchant.asPartner()`), advisory annual volume-band webhooks (`partner.volume_band` at 80% `warning` and 100% `reached` via `onPartnerVolumeBand`), per-customer purchase-limit `customer.ref` identity and `policyPatch`, and basket settlement `lines` / `allocationId` / `reservationId` on `PaymentRow` and `PaymentSettled`.
+
 ## November 2026
 
 ### Baskets that may shrink, seat requests and seat offers

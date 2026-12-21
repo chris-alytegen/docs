@@ -10,9 +10,12 @@ revoke keys; the token is shown once. Keep it on your server in a secret manager
 
 | Console choice | Scopes | Use it for |
 |---|---|---|
-| Read only | `merchant:read` | Catalog, payments, attempts and insights |
-| Read + write | `merchant:read`, `merchant:write` | Shop, inventory, PSP and webhook management; ordinary buyer-session minting |
+| Read only | `merchant:read` | Catalog, payments, PSP metadata, attempts, insights, and partner reads |
+| Read + write | `merchant:read`, `merchant:write` | Events, tiers, stock adjustments, shared pools, locations, purchase limits, webhooks, embed origins, and ordinary buyer-session minting (cannot create/delete shops or link a PSP) |
+| Full | `merchant:read`, `merchant:write`, `merchant:admin` | Everything in Read + write, plus creating/deleting shops (`POST /v1/integration/merchants`), linking payment providers (`POST /v1/integration/merchants/{id}/psps`), owner-managed shop settings (discovery, shop image, wording, purchase-time authentication), seating provider setup, and partner sub-merchant onboarding/updates (`/v1/partner/merchants`) |
 | Attest verified customers only | `mandates:attest` only | Minting a customer session with `merchantAttested: true` under an Alyte-approved contract |
+
+Every token minted in Console → **API keys** is **key-bound**: it carries a key ID (`kid`) tied to an active database record in your tenant, so Alyte checks its scopes and revocation server-side on every request. Partner endpoints (`/v1/partner/*`) and delegated partner requests (`X-Alyte-Partner-Tenant`) require a key-bound token.
 
 The attest-only choice appears only while Alyte staff have enabled
 merchant-attested consent for your organization. It does not give the key
@@ -105,7 +108,7 @@ is checked server-side, so the old token stops working without waiting for its
 expiry. An attested buyer session also loses its attestation exception when
 its attesting key is revoked or staff disable the capability. Existing buyer
 permissions are managed separately; disabling attestation does not revoke them.
-An **integrator** may revoke only keys it minted; an **owner** may revoke any.
+An **integrator** or **developer** may revoke only keys it minted (and cannot mint `merchant:admin` or `mandates:attest`); an **owner** or **admin** may revoke any key.
 
 See [Bring your own auth](/guides/buyer-sessions) for the difference between
 attesting a customer's identity and attesting their spending permission.
