@@ -64,6 +64,7 @@ Every error response has one shape:
 
 - **General API ceiling:** **120 requests per 60 seconds** per client IP across the public API (`/v1/*`, `/mcp`, `/acp`). Every response includes `x-ratelimit-limit`, `x-ratelimit-remaining`, and `x-ratelimit-reset` headers. Exceeding the limit returns `429 rate_limited` with `retryAfter` (seconds) and a matching `Retry-After` header.
 - **Buyer sign-in and verification codes:** Tighter per-email ceiling of **3 mints per 15 minutes** (`429 rate_limited`, `retryAfter`).
+- **Partner owner invitations:** **5 requests per 24 hours** per linked sub-merchant on `PATCH /v1/partner/merchants/{merchantTenantId}` (`429 rate_limited`, `retryAfter: 86400` / `Retry-After: 86400`).
 
 ## The two rules that matter
 
