@@ -109,8 +109,9 @@ const updated = await partner.partner.merchants.update(created.tenant.id, {
 
 - Updating `note` is permitted on any active partner link (`partner_pays` or `merchant_pays`).
 - Renaming `displayName` requires a **`partner_pays`** link with **`operator`** access on a sub-merchant **created by your partner organization** (existing merchants linked by staff and `merchant_pays` links receive `403 partner_access_denied`).
-- Sending or replacing `ownerEmail` additionally requires WorkOS onboarding to be active on that sub-merchant and **no accepted owner membership yet** — once an organiser owner accepts, partners can no longer invite additional owners (`403 partner_access_denied`). Replacing a mistyped `ownerEmail` revokes any superseded pending owner invitation so the old address can no longer accept.
-- Every update records paired `partner.merchant.updated` audit entries on both the partner and sub-merchant tenants (including the invited email address when an invitation is sent).
+- Sending or replacing `ownerEmail` additionally requires WorkOS onboarding to be active on that sub-merchant, **no active organisation members of any role**, and **no linked PSPs** — once anyone is an active member or a PSP is connected, partners can no longer invite owners (`403 partner_access_denied`).
+- Partner owner invitations via `PATCH` are capped at **5 requests per 24 hours per sub-merchant** (`429 rate_limited` with `Retry-After: 86400`). Alyte records paired `partner.merchant.owner_invite_requested` audit entries before calling WorkOS (so failed invitation sends still count toward the 24-hour cap; Alyte support can still issue an invitation if needed), and revokes any superseded pending owner invitation so a mistyped address can no longer accept.
+- Every completed update records paired `partner.merchant.updated` audit entries on both the partner and sub-merchant tenants (including the invited email address when an invitation is sent).
 
 ## Operate a linked sub-merchant (`X-Alyte-Partner-Tenant`)
 
@@ -238,9 +239,9 @@ See [Webhooks](/guides/webhooks#partnervolume_band--partner-annual-volume-band-n
 |---|---|---|
 | `partner_onboarding_disabled` | `403` | Partner merchant onboarding is not enabled on this deployment. |
 | `partner_not_enrolled` | `403` | Calling organization does not have an active partner enrolment (or merchant creation is not permitted). |
-| `partner_access_denied` | `403` | Delegated route is not allowlisted, partner link is inactive or lacks the required role/billing mode, token is not key-bound, or `X-Alyte-Partner-Tenant` chaining was attempted. |
+| `partner_access_denied` | `403` | Delegated route is not allowlisted, partner link is inactive or lacks the required role/billing mode, token is not key-bound, `X-Alyte-Partner-Tenant` chaining was attempted, or `PATCH` requested `ownerEmail` on a sub-merchant that already has an active member or linked PSP. |
 | `partner_merchant_ref_conflict` | `409` | `externalRef` was already used with different onboarding parameters. |
 | `partner_merchant_onboarding_in_progress` | `409` | Another onboarding request for the same `externalRef` is currently in flight; retry shortly with identical inputs. |
 | `not_found` | `404` | The requested `merchantTenantId` is not linked to your partner organization. |
 | `validation_error` | `400` | Invalid body field, unknown query parameter, or malformed pagination cursor. |
-| `rate_limited` | `429` | Per-IP rate limit exceeded; retry after `retryAfter` seconds. |
+| `rate_limited` | `429` | Per-IP rate limit exceeded, or the 5-per-24-hour partner owner-invitation cap for that sub-merchant was reached; retry after `retryAfter` seconds (`Retry-After` header). |
