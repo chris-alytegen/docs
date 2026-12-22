@@ -60,6 +60,11 @@ Every error response has one shape:
 | **Payment pending** (`202`) | the payment provider accepted the payment but confirms it asynchronously | Not a failure and not a success yet. **Do not submit the payment again.** Wait for the settlement webhook or poll the payment. |
 | **Indeterminate payment outcomes** | PSP timeout mid-charge | The charge may have succeeded. Alyte **halts rather than guesses** — it will never retry a possibly-succeeded charge into a double-charge, and neither should you. Re-check the payment's status; your `idempotencyKey` makes a safe re-confirm possible. |
 
+## Rate limits
+
+- **General API ceiling:** **120 requests per 60 seconds** per client IP across the public API (`/v1/*`, `/mcp`, `/acp`). Every response includes `x-ratelimit-limit`, `x-ratelimit-remaining`, and `x-ratelimit-reset` headers. Exceeding the limit returns `429 rate_limited` with `retryAfter` (seconds) and a matching `Retry-After` header.
+- **Buyer sign-in and verification codes:** Tighter per-email ceiling of **3 mints per 15 minutes** (`429 rate_limited`, `retryAfter`).
+
 ## The two rules that matter
 
 1. **Idempotency**: send a stable `Idempotency-Key` on every confirm. It is the

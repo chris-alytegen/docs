@@ -69,7 +69,8 @@ curl -X POST "https://app.alytegen.com/v1/integration/tiers/$TIER_ID/stock" \
 - **Queued agents** waiting for the tier are woken by an increase, as by any
   restock.
 - General-admission tiers only; reserved seating is refused with `400`. It
-  needs an API key with `merchant:write`. The SDK has no method for it yet.
+  needs an API key with `merchant:write`. Available in `@alytegen/sdk` **0.11.0**
+  as `adjustStock(tierId, { requestId, delta })`.
 
 ## Fulfilment: webhooks first, polling as the safety net
 
